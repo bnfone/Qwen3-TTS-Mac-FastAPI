@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen3-TTS Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07090f;
+      --bg1:       #0c0f1a;
+      --bg2:       #111520;
+      --bg3:       #181d2d;
+      --bg4:       #1f2538;
+      --border:    rgba(255,255,255,0.058);
+      --borderhi:  rgba(255,255,255,0.11);
+      --accent:    #5ee7df;
+      --accentdim: rgba(94,231,223,0.09);
+      --accentbdr: rgba(94,231,223,0.28);
+      --accentglo: 0 0 28px rgba(94,231,223,0.15);
+      --blue:      #6ea8f7;
+      --green:     #4ade80;
+      --amber:     #fbbf24;
+      --red:       #f87171;
+      --text:      #d8e0f0;
+      --text2:     #6b7a9c;
+      --text3:     #333d56;
+      --r:         10px;
+      --rs:        6px;
+      --ff-display: 'Syne', sans-serif;
+      --ff-body:    'DM Sans', sans-serif;
+      --ff-mono:    'IBM Plex Mono', monospace;
+    }
+
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--ff-body); font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+
+    /* noise texture */
+    body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: .025;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E"); }
+
+    ::-webkit-scrollbar { width: 3px; height: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+    /* ─── LAYOUT ─── */
+    .layout { display: grid; grid-template-columns: 52px 1fr; height: 100vh; }
+
+    /* ─── SIDEBAR ─── */
+    .sidebar {
+      background: var(--bg1); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 2px; z-index: 20;
+    }
+    .sb-logo {
+      width: 30px; height: 30px; border-radius: 8px; margin-bottom: 18px; flex-shrink: 0; cursor: default;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--blue) 100%);
+      box-shadow: var(--accentglo);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--ff-display); font-weight: 800; font-size: 13px; color: var(--bg);
+    }
+    .sb-btn {
+      width: 36px; height: 36px; border-radius: 8px; border: none; background: transparent;
+      color: var(--text2); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .15s; position: relative;
+    }
+    .sb-btn svg { width: 16px; height: 16px; }
+    .sb-btn:hover { background: var(--bg3); color: var(--text); }
+    .sb-btn.on { background: var(--accentdim); color: var(--accent); }
+    .sb-btn.on::after {
+      content: ''; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
+      width: 3px; height: 18px; background: var(--accent); border-radius: 0 2px 2px 0;
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .sb-tip {
+      position: absolute; left: 100%; margin-left: 10px; top: 50%; transform: translateY(-50%);
+      background: var(--bg4); border: 1px solid var(--borderhi); border-radius: 6px;
+      padding: 4px 10px; font-size: 11px; white-space: nowrap; color: var(--text);
+      pointer-events: none; opacity: 0; transition: opacity .15s;
+      font-family: var(--ff-mono); z-index: 100;
+    }
+    .sb-btn:hover .sb-tip { opacity: 1; }
+    .sb-spacer { flex: 1; }
+    .sb-divider { width: 20px; height: 1px; background: var(--border); margin: 6px 0; }
+
+    /* ─── MAIN ─── */
+    .main { display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      height: 48px; flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--bg1);
+      display: flex; align-items: center; padding: 0 20px; gap: 12px;
+    }
+    .topbar-title { font-family: var(--ff-display); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+    .topbar-pill {
+      font-family: var(--ff-mono); font-size: 10px; padding: 2px 8px; border-radius: 20px;
+      background: var(--bg3); color: var(--text2); border: 1px solid var(--border);
+    }
+    .topbar-pill.on { background: var(--accentdim); color: var(--accent); border-color: var(--accentbdr); }
+    .topbar-spacer { flex: 1; }
+
+    /* ─── CONTENT ─── */
+    .scroll { flex: 1; overflow-y: auto; }
+    .pad { padding: 20px 24px; }
+
+    /* ─── PAGE HEAD ─── */
+    .page-head { margin-bottom: 20px; }
+    .page-head h1 { font-family: var(--ff-display); font-size: 18px; font-weight: 700; line-height: 1.2; margin-bottom: 4px; }
+    .page-head p { color: var(--text2); font-size: 12px; }
+
+    /* ─── CARD ─── */
+    .card { background: var(--bg1); border: 1px solid var(--border); border-radius: var(--r); }
+    .card-p { padding: 16px; }
+
+    /* ─── FORM ELEMENTS ─── */
+    .label { font-family: var(--ff-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); display: block; margin-bottom: 6px; }
+    .field { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--rs); color: var(--text); font-family: var(--ff-body); font-size: 13px; padding: 8px 11px; width: 100%; outline: none; transition: border .15s, box-shadow .15s; }
+    .field:focus { border-color: var(--accentbdr); box-shadow: 0 0 0 3px rgba(94,231,223,.06); }
+    .field::placeholder { color: var(--text3); }
+    textarea.field { resize: none; line-height: 1.65; }
+    select.field { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7a9c' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+
+    /* ─── BUTTONS ─── */
+    .btn { display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: var(--rs); font-family: var(--ff-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; padding: 8px 15px; white-space: nowrap; }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .btn-accent { background: var(--accent); color: var(--bg); font-weight: 600; box-shadow: var(--accentglo); }
+    .btn-accent:hover:not(:disabled) { background: #82ede7; transform: translateY(-1px); box-shadow: 0 0 36px rgba(94,231,223,.25); }
+    .btn-sec { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+    .btn-sec:hover:not(:disabled) { background: var(--bg4); border-color: var(--borderhi); }
+    .btn-ghost { background: transparent; color: var(--text2); padding: 6px 9px; }
+    .btn-ghost:hover { background: var(--bg3); color: var(--text); }
+    .btn-del { background: rgba(248,113,113,.07); color: var(--red); border: 1px solid rgba(248,113,113,.14); }
+    .btn-del:hover:not(:disabled) { background: rgba(248,113,113,.14); }
+    .btn-lg { padding: 11px 20px; font-size: 14px; border-radius: var(--r); width: 100%; justify-content: center; }
+
+    /* ─── MODE TABS ─── */
+    .mode-tabs { display: flex; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 2px; }
+    .mode-tab { flex: 1; padding: 6px 10px; border-radius: 6px; border: none; background: transparent; color: var(--text2); font-family: var(--ff-body); font-size: 12px; font-weight: 500; cursor: pointer; transition: all .15s; text-align: center; }
+    .mode-tab.on { background: var(--bg4); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+
+    /* ─── BADGE ─── */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 20px; font-family: var(--ff-mono); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+    .badge-green { background: rgba(74,222,128,.1); color: var(--green); }
+    .badge-amber { background: rgba(251,191,36,.1); color: var(--amber); }
+    .badge-red { background: rgba(248,113,113,.1); color: var(--red); }
+    .badge-dim { background: var(--bg3); color: var(--text2); }
+    .badge-accent { background: var(--accentdim); color: var(--accent); border: 1px solid var(--accentbdr); }
+
+    /* ─── PROGRESS ─── */
+    .progress-track { height: 2px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--blue)); border-radius: 2px; transition: width .4s ease; position: relative; }
+    .progress-fill::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 30px; background: linear-gradient(90deg, transparent, rgba(94,231,223,.5)); }
+
+    /* ─── RANGE ─── */
+    input[type=range] { -webkit-appearance: none; width: 100%; height: 3px; background: var(--bg4); border-radius: 2px; outline: none; cursor: pointer; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(94,231,223,.4); cursor: pointer; transition: transform .1s; }
+    input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.25); }
+
+    /* ─── WAVEFORM ─── */
+    .waveform { display: flex; align-items: center; justify-content: center; gap: 2.5px; height: 28px; }
+    .wb { width: 2.5px; background: var(--accent); border-radius: 2px; }
+    .wb:nth-child(1)  { height: 6px;  animation: wb .9s ease-in-out infinite 0s; }
+    .wb:nth-child(2)  { height: 12px; animation: wb .9s ease-in-out infinite .07s; }
+    .wb:nth-child(3)  { height: 20px; animation: wb .9s ease-in-out infinite .14s; }
+    .wb:nth-child(4)  { height: 24px; animation: wb .9s ease-in-out infinite .21s; }
+    .wb:nth-child(5)  { height: 20px; animation: wb .9s ease-in-out infinite .28s; }
+    .wb:nth-child(6)  { height: 26px; animation: wb .9s ease-in-out infinite .35s; }
+    .wb:nth-child(7)  { height: 20px; animation: wb .9s ease-in-out infinite .28s; }
+    .wb:nth-child(8)  { height: 24px; animation: wb .9s ease-in-out infinite .21s; }
+    .wb:nth-child(9)  { height: 20px; animation: wb .9s ease-in-out infinite .14s; }
+    .wb:nth-child(10) { height: 12px; animation: wb .9s ease-in-out infinite .07s; }
+    .wb:nth-child(11) { height: 6px;  animation: wb .9s ease-in-out infinite 0s; }
+    @keyframes wb { 0%,100% { transform: scaleY(.3); opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }
+
+    /* ─── SPINNER ─── */
+    .spin { width: 14px; height: 14px; border: 2px solid rgba(7,9,15,.3); border-top-color: var(--bg); border-radius: 50%; animation: spinning .6s linear infinite; }
+    @keyframes spinning { to { transform: rotate(360deg); } }
+
+    /* ─── TOAST ─── */
+    .toast { animation: toastin .2s ease-out; }
+    @keyframes toastin { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+
+    /* ─── MODAL ─── */
+    .modal-bg { position: fixed; inset: 0; background: rgba(7,9,15,.82); backdrop-filter: blur(5px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-box { background: var(--bg1); border: 1px solid var(--borderhi); border-radius: 14px; width: 100%; max-width: 450px; padding: 24px; animation: modelin .2s ease-out; box-shadow: 0 32px 80px rgba(0,0,0,.6); }
+    @keyframes modelin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* ─── DROPZONE ─── */
+    .dropzone { border: 1.5px dashed var(--border); border-radius: var(--r); padding: 28px 20px; text-align: center; cursor: pointer; transition: all .15s; }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accentbdr); background: var(--accentdim); }
+
+    /* ─── VOICE CARD ─── */
+    .vcard { background: var(--bg1); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 15px; transition: all .15s; position: relative; overflow: hidden; }
+    .vcard::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accentbdr), transparent); opacity: 0; transition: opacity .2s; }
+    .vcard:hover { border-color: var(--borderhi); }
+    .vcard:hover::before { opacity: 1; }
+
+    /* ─── HISTORY ROW ─── */
+    .hrow { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border); transition: background .1s; }
+    .hrow:last-child { border-bottom: none; }
+    .hrow:hover { background: rgba(255,255,255,.012); }
+
+    /* ─── STATUS DOT ─── */
+    .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-amber { background: var(--amber); animation: blink 1s ease-in-out infinite; }
+    .dot-red { background: var(--red); }
+    .dot-off { background: var(--text3); }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+
+    /* ─── GENERATING PULSE ─── */
+    @keyframes genpulse { 0%,100% { box-shadow: 0 0 0 rgba(94,231,223,0); } 50% { box-shadow: 0 0 0 4px rgba(94,231,223,.06); } }
+    .gen-pulse { animation: genpulse 1.8s ease-in-out infinite; }
+
+    /* ─── CODE BLOCKS ─── */
+    pre { background: #060810; border: 1px solid var(--border); border-radius: var(--rs); padding: 14px 16px; overflow-x: auto; font-family: var(--ff-mono); font-size: 12px; line-height: 1.75; color: #8ba0c4; }
+    .ck  { color: #c4b5fd; } /* key */
+    .cs  { color: #86efac; } /* string */
+    .cm  { color: #5ee7df; } /* method */
+    .cc  { color: #334562; font-style: italic; } /* comment */
+    .cn  { color: #fdba74; } /* number */
+
+    /* ─── GENERATE GRID ─── */
+    .gen-grid { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+    @media (max-width: 760px) { .gen-grid { grid-template-columns: 1fr; } }
+
+    /* ─── SECTION TITLE ─── */
+    .stitle { font-family: var(--ff-mono); font-size: 10px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--text2); margin-bottom: 10px; }
+
+    /* ─── DIVIDER ─── */
+    .div { height: 1px; background: var(--border); margin: 16px 0; }
+
+    /* ─── ANIMATE IN ─── */
+    .animate-in { animation: animein .2s ease-out; }
+    @keyframes animein { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    /* ─── AUDIO ─── */
+    audio { width: 100%; border-radius: 6px; accent-color: var(--accent); }
+
+    [x-cloak] { display: none !important; }
+  </style>
+</head>
+
+<body x-data>
+
+<!-- ─── TOASTS ────────────────────────────────────────────── -->
+<div class="fixed top-4 right-4 z-50 flex flex-col gap-2 w-72" style="font-family:var(--ff-body)" x-cloak>
+  <template x-for="t in $store.app.toasts" :key="t.id">
+    <div x-show="t.v" x-transition:enter="transition duration-200" x-transition:enter-start="opacity-0 translate-x-2" x-transition:enter-end="opacity-100 translate-x-0" x-transition:leave="transition duration-150" x-transition:leave-end="opacity-0"
+      class="toast flex items-start gap-3 p-3.5 rounded-xl shadow-2xl border text-sm"
+      :style="t.type==='success' ? 'background:rgba(7,9,15,.95);border-color:rgba(74,222,128,.25);color:var(--green)' : t.type==='error' ? 'background:rgba(7,9,15,.95);border-color:rgba(248,113,113,.25);color:var(--red)' : 'background:rgba(7,9,15,.95);border-color:var(--borderhi);color:var(--text)'">
+      <span style="font-size:15px;line-height:1;flex-shrink:0" x-text="t.type==='success'?'✓':t.type==='error'?'✕':'ℹ'"></span>
+      <p class="flex-1 text-sm leading-snug" x-text="t.msg"></p>
+      <button @click="$store.app.dismiss(t.id)" style="opacity:.5;line-height:1;background:none;border:none;color:inherit;cursor:pointer">✕</button>
+    </div>
+  </template>
+</div>
+
+<!-- ─── APP ───────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-logo">Q</div>
+
+    <button class="sb-btn" :class="{on:$store.app.tab==='generate'}" @click="$store.app.tab='generate'">
+      <div class="sb-tip">Generate</div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+    </button>
+    <button class="sb-btn" :class="{on:$store.app.tab==='voices'}" @click="$store.app.tab='voices'">
+      <div class="sb-tip">Voices</div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+    <button class="sb-btn" :class="{on:$store.app.tab==='history'}" @click="$store.app.tab='history'">
+      <div class="sb-tip">History</div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </button>
+    <button class="sb-btn" :class="{on:$store.app.tab==='models'}" @click="$store.app.tab='models'">
+      <div class="sb-tip">Models</div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+    </button>
+
+    <div class="sb-divider"></div>
+
+    <button class="sb-btn" :class="{on:$store.app.tab==='api'}" @click="$store.app.tab='api'">
+      <div class="sb-tip">API Docs</div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+    </button>
+
+    <div class="sb-spacer"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <span class="topbar-title" x-text="{generate:'Generate Audio',voices:'Voice Management',history:'History',models:'Model Management',api:'API Reference'}[$store.app.tab] || 'Studio'"></span>
+      <div class="topbar-pill" x-data="{status:'checking'}" x-init="fetch('/api/models').then(r=>r.json()).then(d=>{status=d.models.some(m=>m.status==='ready')?'ready':'idle'}).catch(()=>{status='offline'})" :class="status==='ready'?'on':''">
+        <span x-text="status==='ready'?'Model Ready':status==='offline'?'Offline':'Idle'"></span>
+      </div>
+      <div class="topbar-spacer"></div>
+      <a href="/docs" target="_blank" class="btn btn-ghost" style="font-size:11px;font-family:var(--ff-mono)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        Swagger
+      </a>
+    </header>
+
+    <!-- CONTENT PANELS -->
+    <div class="scroll">
+
+      <!-- ══════════════════════ GENERATE ══════════════════════ -->
+      <div x-show="$store.app.tab==='generate'" x-data="genForm()" x-init="init()" class="pad animate-in" x-cloak>
+        <div class="gen-grid">
+
+          <!-- LEFT: Text + Options -->
+          <div style="display:flex;flex-direction:column;gap:14px">
+
+            <!-- Mode selector -->
+            <div class="card card-p">
+              <label class="label">Mode</label>
+              <div class="mode-tabs">
+                <button class="mode-tab" :class="{on:mode==='custom_voice'}" @click="mode='custom_voice'">Custom Voice</button>
+                <button class="mode-tab" :class="{on:mode==='voice_design'}" @click="mode='voice_design'">Voice Design</button>
+                <button class="mode-tab" :class="{on:mode==='voice_clone'}" @click="mode='voice_clone'">Voice Clone</button>
+              </div>
+            </div>
+
+            <!-- Text input -->
+            <div class="card card-p">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <label class="label" style="margin:0">Text</label>
+                <span style="font-family:var(--ff-mono);font-size:10px;color:var(--text2)" x-text="text.length+'/4000'"></span>
+              </div>
+              <textarea class="field" rows="7" x-model="text" maxlength="4000" placeholder="Enter text to convert to speech…"></textarea>
+            </div>
+
+            <!-- Custom voice options -->
+            <div class="card card-p" x-show="mode==='custom_voice'" x-transition>
+              <p class="stitle">Voice & Style</p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+                <div>
+                  <label class="label">Speaker</label>
+                  <select class="field" x-model="speaker">
+                    <optgroup label="— English —">
+                      <option>Ryan</option><option>Aiden</option><option>Ethan</option>
+                      <option>Chelsie</option><option>Serena</option><option>Vivian</option>
+                    </optgroup>
+                    <optgroup label="— Chinese —">
+                      <option>Uncle_Fu</option><option>Dylan</option><option>Eric</option>
+                    </optgroup>
+                    <optgroup label="— Japanese —"><option>Ono_Anna</option></optgroup>
+                    <optgroup label="— Korean —"><option>Sohee</option></optgroup>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Speed — <span style="color:var(--accent);font-variant-numeric:tabular-nums" x-text="parseFloat(speed).toFixed(1)+'×'"></span></label>
+                  <div style="padding:12px 0"><input type="range" x-model="speed" min="0.5" max="2" step="0.1" /></div>
+                </div>
+              </div>
+              <div>
+                <label class="label">Emotion / Style Instruction</label>
+                <input class="field" type="text" x-model="instruct" placeholder="e.g. Excited and happy · Whispering · Sad and slow" />
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+                  <template x-for="ex in examples" :key="ex">
+                    <button @click="instruct=ex" style="font-size:11px;padding:3px 9px;border-radius:20px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);cursor:pointer;transition:all .15s;font-family:var(--ff-body)" onmouseover="this.style.borderColor='var(--accentbdr)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'" x-text="ex"></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- Voice design options -->
+            <div class="card card-p" x-show="mode==='voice_design'" x-transition>
+              <p class="stitle">Voice Design</p>
+              <label class="label">Describe the voice</label>
+              <input class="field" type="text" x-model="voiceDesc" placeholder="e.g. A deep, warm male narrator · Cheerful young woman · Elderly storyteller" />
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+                <template x-for="ex in designEx" :key="ex">
+                  <button @click="voiceDesc=ex" style="font-size:11px;padding:3px 9px;border-radius:20px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);cursor:pointer;transition:all .15s;font-family:var(--ff-body)" onmouseover="this.style.borderColor='var(--accentbdr)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'" x-text="ex"></button>
+                </template>
+              </div>
+            </div>
+
+            <!-- Voice clone options -->
+            <div class="card card-p" x-show="mode==='voice_clone'" x-transition>
+              <p class="stitle">Voice Clone</p>
+              <template x-if="cloned.length===0">
+                <div style="color:var(--text2);font-size:12px;padding:8px 0">
+                  No voices enrolled yet.
+                  <button @click="$store.app.tab='voices'" style="color:var(--accent);background:none;border:none;cursor:pointer;font-size:12px;text-decoration:underline;font-family:var(--ff-body)">Go to Voices →</button>
+                </div>
+              </template>
+              <template x-if="cloned.length>0">
+                <div>
+                  <label class="label">Enrolled voice</label>
+                  <select class="field" x-model="cloneId">
+                    <option value="">— Select a voice —</option>
+                    <template x-for="v in cloned" :key="v.id"><option :value="v.id" x-text="v.name"></option></template>
+                  </select>
+                </div>
+              </template>
+            </div>
+
+          </div>
+
+          <!-- RIGHT: Settings + Generate + Player -->
+          <div style="display:flex;flex-direction:column;gap:14px;position:sticky;top:20px">
+
+            <!-- Settings -->
+            <div class="card card-p">
+              <p class="stitle">Settings</p>
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                  <label class="label">Quality</label>
+                  <select class="field" x-model="modelSize">
+                    <option value="1.7b">Pro · 1.7B — Best Quality (~2.1 GB)</option>
+                    <option value="0.6b">Lite · 0.6B — Fastest (~0.7 GB)</option>
+                  </select>
+                  <p style="font-size:10px;color:var(--text3);margin-top:4px" x-text="modelVariantLabel"></p>
+                </div>
+                <div>
+                  <label class="label">Language</label>
+                  <select class="field" x-model="language">
+                    <option value="auto">Auto-detect</option>
+                    <option value="en">English</option>
+                    <option value="zh">Chinese (中文)</option>
+                    <option value="ja">Japanese (日本語)</option>
+                    <option value="ko">Korean (한국어)</option>
+                    <option value="de">German (Deutsch)</option>
+                    <option value="fr">French (Français)</option>
+                    <option value="ru">Russian (Русский)</option>
+                    <option value="pt">Portuguese (Português)</option>
+                    <option value="es">Spanish (Español)</option>
+                    <option value="it">Italian (Italiano)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Output Format</label>
+                  <select class="field" x-model="fmt">
+                    <option value="wav">WAV — Lossless</option>
+                    <option value="mp3">MP3 — Compressed</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Advanced Settings -->
+            <div class="card card-p" x-data="{open:false}">
+              <button @click="open=!open" style="width:100%;background:none;border:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0;color:inherit">
+                <p class="stitle" style="margin:0">Advanced</p>
+                <svg :style="open?'transform:rotate(180deg)':''" style="width:12px;height:12px;color:var(--text2);transition:transform .2s;flex-shrink:0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div x-show="open" x-transition style="display:flex;flex-direction:column;gap:14px;margin-top:14px">
+                <div>
+                  <label class="label">Temperature — <span style="color:var(--accent);font-variant-numeric:tabular-nums" x-text="parseFloat(temperature).toFixed(2)"></span></label>
+                  <input type="range" x-model="temperature" min="0" max="2" step="0.05" />
+                  <p style="font-size:10px;color:var(--text3);margin-top:4px">Lower = more consistent · Higher = more varied</p>
+                </div>
+                <div>
+                  <label class="label">Top-P — <span style="color:var(--accent);font-variant-numeric:tabular-nums" x-text="parseFloat(topP).toFixed(2)"></span></label>
+                  <input type="range" x-model="topP" min="0" max="1" step="0.05" />
+                  <p style="font-size:10px;color:var(--text3);margin-top:4px">Nucleus sampling diversity</p>
+                </div>
+                <div>
+                  <label class="label">Max Tokens — <span style="color:var(--accent);font-variant-numeric:tabular-nums" x-text="maxTokens"></span></label>
+                  <input type="range" x-model="maxTokens" min="100" max="4096" step="100" />
+                  <p style="font-size:10px;color:var(--text3);margin-top:4px">Maximum audio tokens to generate</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Generate button -->
+            <button class="btn btn-accent btn-lg" :class="{'gen-pulse':generating}" @click="submit()" :disabled="generating||!text.trim()">
+              <template x-if="!generating">
+                <span style="display:flex;align-items:center;gap:7px">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/></svg>
+                  Generate Audio
+                </span>
+              </template>
+              <template x-if="generating">
+                <span style="display:flex;align-items:center;gap:8px">
+                  <div class="spin" style="border-top-color:var(--bg)"></div>
+                  <span x-text="queuePos>1?'Queued #'+queuePos:'Generating…'"></span>
+                </span>
+              </template>
+            </button>
+
+            <!-- Progress -->
+            <div x-show="generating||progress>0" x-transition>
+              <div style="display:flex;justify-content:space-between;font-family:var(--ff-mono);font-size:10px;color:var(--text2);margin-bottom:5px">
+                <span x-text="statusTxt"></span>
+                <span x-text="Math.round(progress*100)+'%'"></span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" :style="'width:'+Math.round(progress*100)+'%'"></div></div>
+            </div>
+
+            <!-- Result player -->
+            <div class="card card-p" x-show="audioUrl" x-transition>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <div class="waveform">
+                  <div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div>
+                  <div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div>
+                  <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+                </div>
+                <span class="badge badge-accent">Ready</span>
+              </div>
+              <audio :src="audioUrl" controls style="margin-bottom:10px"></audio>
+              <div style="display:flex;gap:7px">
+                <a :href="audioUrl" :download="audioFile" class="btn btn-sec" style="flex:1;justify-content:center;font-size:12px">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  Download
+                </a>
+                <button @click="copyUrl()" class="btn btn-ghost" title="Copy URL">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════ VOICES ══════════════════════ -->
+      <div x-show="$store.app.tab==='voices'" x-data="voicesPanel()" x-init="load()" class="pad animate-in" x-cloak>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div>
+            <h1 style="font-family:var(--ff-display);font-size:17px;font-weight:700;margin-bottom:3px">Voices</h1>
+            <p style="color:var(--text2);font-size:12px">Built-in speakers and your enrolled clones</p>
+          </div>
+          <button class="btn btn-accent" @click="showModal=true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Enroll Voice
+          </button>
+        </div>
+
+        <!-- Built-in -->
+        <p class="stitle" style="margin-bottom:12px">Built-in Voices</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:28px">
+          <template x-for="v in builtin" :key="v.name">
+            <div class="vcard">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+                <span style="font-weight:600;font-size:13px" x-text="v.name"></span>
+                <span class="badge badge-dim" x-text="v.language"></span>
+              </div>
+              <p style="font-size:11px;color:var(--text2);line-height:1.4" x-text="v.description"></p>
+            </div>
+          </template>
+        </div>
+
+        <!-- Cloned -->
+        <p class="stitle" style="margin-bottom:12px">Cloned Voices</p>
+        <template x-if="cloned.length===0">
+          <div class="card card-p" style="text-align:center;padding:40px;color:var(--text2)">
+            <div style="font-size:28px;margin-bottom:10px">🎙</div>
+            <p style="font-size:13px;margin-bottom:5px">No cloned voices yet</p>
+            <p style="font-size:11px">Enroll a voice using a 5–30 second audio sample.</p>
+          </div>
+        </template>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+          <template x-for="v in cloned" :key="v.id">
+            <div class="vcard">
+              <div style="display:flex;align-items:start;justify-content:space-between;gap:8px">
+                <div style="flex:1;min-width:0">
+                  <div style="font-weight:600;font-size:13px;margin-bottom:3px" x-text="v.name"></div>
+                  <div style="font-size:11px;color:var(--text2)" x-text="v.description||'No description'"></div>
+                  <div style="font-size:10px;color:var(--text3);font-family:var(--ff-mono);margin-top:6px" x-text="new Date(v.created_at).toLocaleDateString()"></div>
+                </div>
+                <button @click="del(v.id,v.name)" class="btn btn-del" style="padding:5px 8px;font-size:11px;flex-shrink:0">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+              <div class="div" style="margin:10px 0"></div>
+              <p style="font-size:10px;color:var(--text3);font-style:italic;font-family:var(--ff-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" x-text="'Transcript: '+(v.ref_text||'—')"></p>
+            </div>
+          </template>
+        </div>
+
+        <!-- Enroll Modal -->
+        <div class="modal-bg" x-show="showModal" x-transition @click.self="showModal=false;resetF()" x-cloak>
+          <div class="modal-box">
+            <h2 style="font-family:var(--ff-display);font-size:16px;font-weight:700;margin-bottom:18px">Enroll New Voice</h2>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div>
+                <label class="label">Voice Name</label>
+                <input class="field" type="text" x-model="f.name" placeholder="e.g. Narrator, Boss, Mom" />
+              </div>
+              <div>
+                <label class="label">Description <span style="color:var(--text3)">(optional)</span></label>
+                <input class="field" type="text" x-model="f.desc" placeholder="Brief description" />
+              </div>
+              <div>
+                <label class="label">Reference Audio <span style="color:var(--text3)">WAV · 5–30 seconds</span></label>
+                <div class="dropzone" :class="{'drag':dragging}" @dragover.prevent="dragging=true" @dragleave="dragging=false" @drop.prevent="dragging=false;f.file=$event.dataTransfer.files[0]" @click="$refs.fi.click()">
+                  <input type="file" x-ref="fi" accept="audio/*" class="hidden" style="display:none" @change="f.file=$event.target.files[0]" />
+                  <template x-if="!f.file">
+                    <div style="color:var(--text2)">
+                      <div style="font-size:24px;margin-bottom:8px">🎙</div>
+                      <p style="font-size:13px">Drop audio file or click to browse</p>
+                      <p style="font-size:11px;color:var(--text3);margin-top:4px">WAV, MP3, M4A supported</p>
+                    </div>
+                  </template>
+                  <template x-if="f.file">
+                    <div style="color:var(--green)">
+                      <div style="font-size:20px;margin-bottom:6px">✓</div>
+                      <p style="font-size:13px" x-text="f.file.name"></p>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              <div>
+                <label class="label">Reference Transcript <span style="color:var(--red)">*</span></label>
+                <textarea class="field" rows="3" x-model="f.refText" placeholder="Type EXACTLY what the audio says — critical for clone quality"></textarea>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:18px">
+              <button @click="enroll()" :disabled="enrolling||!f.name||!f.file||!f.refText" class="btn btn-accent" style="flex:1;justify-content:center">
+                <template x-if="!enrolling"><span>Enroll Voice</span></template>
+                <template x-if="enrolling"><span style="display:flex;align-items:center;gap:7px"><div class="spin" style="border-top-color:var(--bg)"></div>Enrolling…</span></template>
+              </button>
+              <button @click="showModal=false;resetF()" class="btn btn-sec">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════ HISTORY ══════════════════════ -->
+      <div x-show="$store.app.tab==='history'" x-data="historyPanel()" x-init="load()" class="pad animate-in" x-cloak>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div>
+            <h1 style="font-family:var(--ff-display);font-size:17px;font-weight:700;margin-bottom:3px">History</h1>
+            <p style="color:var(--text2);font-size:12px">Your generated audio files</p>
+          </div>
+          <button @click="cleanup()" class="btn btn-sec" style="font-size:12px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            Cleanup &gt;7d
+          </button>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <input class="field" type="text" x-model="search" @input.debounce.300ms="load()" placeholder="Search by text…" />
+        </div>
+
+        <div class="card" style="overflow:hidden">
+          <template x-if="items.length===0&&!loading">
+            <div style="text-align:center;padding:48px;color:var(--text2)">
+              <div style="font-size:28px;margin-bottom:10px">🎵</div>
+              <p>No audio generated yet.</p>
+            </div>
+          </template>
+
+          <template x-for="item in items" :key="item.id">
+            <div class="hrow">
+              <!-- Play btn -->
+              <button @click="togglePlay(item)"
+                style="width:32px;height:32px;border-radius:50%;border:none;background:var(--accentdim);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s"
+                onmouseover="this.style.background='var(--accent)';this.style.color='var(--bg)'" onmouseout="this.style.background='var(--accentdim)';this.style.color='var(--accent)'">
+                <svg x-show="playId!==item.id" viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px;margin-left:1px"><polygon points="5 3 19 12 5 21"/></svg>
+                <svg x-show="playId===item.id" viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              </button>
+
+              <div style="flex:1;min-width:0">
+                <p style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" x-text="item.text_preview"></p>
+                <div style="display:flex;gap:7px;margin-top:4px;flex-wrap:wrap;align-items:center">
+                  <span class="badge badge-dim" x-text="item.mode.replace('_',' ')"></span>
+                  <span class="badge badge-dim" x-show="item.speaker" x-text="item.speaker"></span>
+                  <span style="font-family:var(--ff-mono);font-size:10px;color:var(--text3)" x-text="new Date(item.created_at).toLocaleString()"></span>
+                </div>
+                <!-- Inline player -->
+                <div x-show="playId===item.id" style="margin-top:8px">
+                  <audio :src="item.audio_url" controls autoplay style="width:100%;height:32px"></audio>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:4px;flex-shrink:0">
+                <a :href="item.audio_url" :download="item.id+'.'+item.format" class="btn btn-ghost" title="Download" style="padding:6px 8px">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                </a>
+                <button @click="del(item.id)" class="btn btn-ghost" style="padding:6px 8px;color:var(--text3)" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text3)'" title="Delete">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Pagination -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px" x-show="total>limit">
+          <span style="font-family:var(--ff-mono);font-size:11px;color:var(--text2)" x-text="total+' results'"></span>
+          <div style="display:flex;gap:7px">
+            <button @click="page--;load()" :disabled="page===1" class="btn btn-sec" style="font-size:12px">← Prev</button>
+            <button @click="page++;load()" :disabled="page*limit>=total" class="btn btn-sec" style="font-size:12px">Next →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════ MODELS ══════════════════════ -->
+      <div x-show="$store.app.tab==='models'" x-data="modelsPanel()" x-init="load()" class="pad animate-in" x-cloak>
+        <div style="margin-bottom:20px">
+          <h1 style="font-family:var(--ff-display);font-size:17px;font-weight:700;margin-bottom:3px">Model Management</h1>
+          <p style="color:var(--text2);font-size:12px">Load Qwen3-TTS variants from HuggingFace (auto-downloads on first use)</p>
+        </div>
+
+        <p class="stitle" style="margin-bottom:10px">Pro · 1.7B — Best Quality (~2.1 GB)</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px">
+          <template x-for="m in proModels" :key="m.alias">
+            <div class="card card-p" style="display:flex;align-items:center;gap:14px">
+              <div :class="{'dot dot-green':m.status==='ready','dot dot-amber':m.status==='loading','dot dot-red':m.status==='error','dot dot-off':m.status==='unloaded'}"></div>
+              <div style="flex:1">
+                <div style="font-weight:600;font-size:13px;margin-bottom:2px" x-text="m.display_name"></div>
+                <div style="font-size:11px;color:var(--text2)" x-text="m.size_description"></div>
+                <div style="font-size:10px;color:var(--text3);font-family:var(--ff-mono);margin-top:3px" x-show="m.loaded_at" x-text="'Loaded '+new Date(m.loaded_at).toLocaleTimeString()"></div>
+                <div style="font-size:10px;color:var(--red);font-family:var(--ff-mono);margin-top:3px" x-show="m.error" x-text="m.error"></div>
+              </div>
+              <div>
+                <button x-show="m.status==='unloaded'||m.status==='error'" @click="loadM(m.alias)" class="btn btn-accent" style="font-size:12px;padding:6px 14px">Load</button>
+                <button x-show="m.status==='loading'" disabled class="btn btn-sec" style="font-size:12px;padding:6px 14px;opacity:.5">Loading…</button>
+                <button x-show="m.status==='ready'" @click="unloadM(m.alias)" class="btn btn-del" style="font-size:12px;padding:6px 14px">Unload</button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <p class="stitle" style="margin-bottom:10px">Lite · 0.6B — Fastest (~0.7 GB)</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px">
+          <template x-for="m in liteModels" :key="m.alias">
+            <div class="card card-p" style="display:flex;align-items:center;gap:14px">
+              <div :class="{'dot dot-green':m.status==='ready','dot dot-amber':m.status==='loading','dot dot-red':m.status==='error','dot dot-off':m.status==='unloaded'}"></div>
+              <div style="flex:1">
+                <div style="font-weight:600;font-size:13px;margin-bottom:2px" x-text="m.display_name"></div>
+                <div style="font-size:11px;color:var(--text2)" x-text="m.size_description"></div>
+                <div style="font-size:10px;color:var(--text3);font-family:var(--ff-mono);margin-top:3px" x-show="m.loaded_at" x-text="'Loaded '+new Date(m.loaded_at).toLocaleTimeString()"></div>
+              </div>
+              <div>
+                <button x-show="m.status==='unloaded'||m.status==='error'" @click="loadM(m.alias)" class="btn btn-accent" style="font-size:12px;padding:6px 14px">Load</button>
+                <button x-show="m.status==='loading'" disabled class="btn btn-sec" style="font-size:12px;padding:6px 14px;opacity:.5">Loading…</button>
+                <button x-show="m.status==='ready'" @click="unloadM(m.alias)" class="btn btn-del" style="font-size:12px;padding:6px 14px">Unload</button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="card card-p" style="background:rgba(94,231,223,.04);border-color:rgba(94,231,223,.12)">
+          <p style="font-size:11px;color:var(--text2);line-height:1.6"><span style="color:var(--accent);font-weight:600">Note:</span> Models auto-download from HuggingFace (mlx-community) on first load. Only one model is kept in memory at a time. Loading takes 30–90 seconds depending on internet speed and model size.</p>
+        </div>
+      </div>
+
+      <!-- ══════════════════════ API DOCS ══════════════════════ -->
+      <div x-show="$store.app.tab==='api'" class="pad animate-in" x-cloak>
+        <div style="margin-bottom:24px">
+          <h1 style="font-family:var(--ff-display);font-size:17px;font-weight:700;margin-bottom:3px">API Reference</h1>
+          <p style="color:var(--text2);font-size:12px">REST API for all TTS features. Full Swagger UI at <a href="/docs" target="_blank" style="color:var(--accent);text-decoration:none">/docs</a></p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;max-width:760px">
+
+          <!-- OpenAI compat -->
+          <div class="card card-p">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <span class="badge badge-green" style="font-size:10px">POST</span>
+              <code style="font-family:var(--ff-mono);font-size:13px;color:var(--text)">/v1/audio/speech</code>
+              <span class="badge badge-accent" style="font-size:9px">OpenAI Compatible</span>
+            </div>
+            <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Drop-in replacement for OpenAI TTS. Change <code style="font-family:var(--ff-mono);color:var(--accent);font-size:11px">base_url</code> to <code style="font-family:var(--ff-mono);color:var(--accent);font-size:11px">http://localhost:8765</code></p>
+            <pre>curl http://localhost:8765/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d '{
+    <span class="ck">"model"</span>: <span class="cs">"tts-1-hd"</span>,
+    <span class="ck">"input"</span>: <span class="cs">"Hello from Qwen3-TTS!"</span>,
+    <span class="ck">"voice"</span>: <span class="cs">"alloy"</span>,
+    <span class="ck">"speed"</span>: <span class="cn">1.0</span>,
+    <span class="ck">"response_format"</span>: <span class="cs">"mp3"</span>
+  }' --output speech.mp3</pre>
+            <div style="font-size:11px;color:var(--text2);margin-top:10px;display:flex;flex-direction:column;gap:3px">
+              <p><span style="color:var(--text)">Models:</span> tts-1 → Lite 0.6B &nbsp;·&nbsp; tts-1-hd → Pro 1.7B</p>
+              <p><span style="color:var(--text)">Voices:</span> alloy→Ryan · echo→Aiden · fable→Ethan · onyx→Uncle_Fu · nova→Serena · shimmer→Vivian</p>
+            </div>
+          </div>
+
+          <!-- Async generate -->
+          <div class="card card-p">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <span class="badge badge-green" style="font-size:10px">POST</span>
+              <code style="font-family:var(--ff-mono);font-size:13px;color:var(--text)">/api/tts/generate</code>
+            </div>
+            <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Submit async job — returns <code style="font-family:var(--ff-mono);font-size:11px;color:var(--accent)">job_id</code> immediately, then poll or stream SSE.</p>
+            <pre>curl -X POST http://localhost:8765/api/tts/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    <span class="ck">"text"</span>: <span class="cs">"The quick brown fox…"</span>,
+    <span class="ck">"mode"</span>: <span class="cs">"custom_voice"</span>,
+    <span class="ck">"speaker"</span>: <span class="cs">"Ryan"</span>,
+    <span class="ck">"instruct"</span>: <span class="cs">"Excited and enthusiastic"</span>,
+    <span class="ck">"speed"</span>: <span class="cn">1.2</span>,
+    <span class="ck">"model_variant"</span>: <span class="cs">"1.7b-custom"</span>,
+    <span class="ck">"response_format"</span>: <span class="cs">"wav"</span>
+  }'</pre>
+          </div>
+
+          <!-- SSE + poll -->
+          <div class="card card-p">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+              <span class="badge badge-dim" style="font-size:10px;background:rgba(110,168,247,.1);color:var(--blue)">GET</span>
+              <code style="font-family:var(--ff-mono);font-size:13px;color:var(--text)">/api/tts/jobs/{job_id}/events</code>
+              <span class="badge badge-dim" style="font-size:9px">SSE</span>
+            </div>
+            <pre><span class="cc"># Real-time progress via Server-Sent Events</span>
+curl -N http://localhost:8765/api/tts/jobs/&lt;id&gt;/events
+
+<span class="cc"># → event: progress, data: 0.42</span>
+<span class="cc"># → event: completed, data: output.wav</span>
+<span class="cc"># → event: error, data: ...</span>
+
+<span class="cc"># Or poll status</span>
+curl http://localhost:8765/api/tts/jobs/&lt;id&gt;</pre>
+          </div>
+
+          <!-- Voice clone -->
+          <div class="card card-p">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <span class="badge badge-green" style="font-size:10px">POST</span>
+              <code style="font-family:var(--ff-mono);font-size:13px;color:var(--text)">/api/voices/clone</code>
+            </div>
+            <pre>curl -X POST http://localhost:8765/api/voices/clone \
+  -F <span class="cs">"audio=@reference.wav"</span> \
+  -F <span class="cs">"name=Narrator"</span> \
+  -F <span class="cs">"ref_text=Exact words the audio says"</span> \
+  -F <span class="cs">"description=My custom voice"</span></pre>
+          </div>
+
+          <!-- Python SDK -->
+          <div class="card card-p">
+            <p class="stitle" style="margin-bottom:12px">OpenAI Python SDK Migration</p>
+            <pre><span class="ck">from</span> openai <span class="ck">import</span> OpenAI
+
+<span class="cc"># Only change: set base_url to this server</span>
+client = OpenAI(
+    api_key=<span class="cs">"not-needed"</span>,
+    base_url=<span class="cs">"http://localhost:8765"</span>
+)
+
+response = client.audio.speech.<span class="cm">create</span>(
+    model=<span class="cs">"tts-1-hd"</span>,
+    voice=<span class="cs">"nova"</span>,
+    input=<span class="cs">"Hello from local Qwen3-TTS!"</span>,
+)
+response.<span class="cm">stream_to_file</span>(<span class="cs">"speech.mp3"</span>)</pre>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /scroll -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.store('app', {
+    tab: 'generate',
+    toasts: [], _tid: 0,
+    toast(msg, type='info', dur=4000) {
+      const id = ++this._tid;
+      this.toasts.push({ id, msg, type, v: true });
+      setTimeout(() => this.dismiss(id), dur);
+    },
+    dismiss(id) {
+      const t = this.toasts.find(x => x.id === id);
+      if (t) t.v = false;
+      setTimeout(() => { this.toasts = this.toasts.filter(x => x.id !== id); }, 300);
+    },
+  });
+});
+
+// ─── GENERATE FORM ──────────────────────────────────────────
+function genForm() {
+  return {
+    text: '', mode: 'custom_voice',
+    speaker: 'Ryan', speed: 1.0, instruct: '',
+    voiceDesc: '', cloneId: '', cloned: [],
+    modelSize: '1.7b', fmt: 'wav',
+    language: 'auto', temperature: 0.6, topP: 0.8, maxTokens: 1200,
+
+    // Variant lookup: always use correct model type for current mode
+    _variantMap: {
+      'custom_voice': {'1.7b': '1.7b-custom', '0.6b': '0.6b-custom'},
+      'voice_design':  {'1.7b': '1.7b-design',  '0.6b': '0.6b-design'},
+      'voice_clone':   {'1.7b': '1.7b-base',    '0.6b': '0.6b-base'},
+    },
+    _variantNames: {
+      '1.7b-custom': 'Pro 1.7B CustomVoice', '0.6b-custom': 'Lite 0.6B CustomVoice',
+      '1.7b-design': 'Pro 1.7B VoiceDesign', '0.6b-design': 'Lite 0.6B VoiceDesign',
+      '1.7b-base':   'Pro 1.7B Base (Clone)', '0.6b-base':   'Lite 0.6B Base (Clone)',
+    },
+    get modelVariant() { return (this._variantMap[this.mode] || {})[this.modelSize] || '1.7b-custom'; },
+    get modelVariantLabel() { return 'Variant: ' + (this._variantNames[this.modelVariant] || this.modelVariant); },
+
+    generating: false, progress: 0, queuePos: null, statusTxt: '',
+    audioUrl: null, audioFile: null,
+
+    examples: ['Excited and happy', 'Sad and slow', 'Whispering quietly', 'Calm and professional', 'Angry and assertive'],
+    designEx: ['Deep warm male narrator', 'Cheerful young woman', 'Elderly storyteller', 'Energetic sports commentator'],
+
+    async init() {
+      await this.loadClones();
+      // Re-fetch whenever user navigates back to the Generate tab
+      this.$watch('$store.app.tab', val => { if (val === 'generate') this.loadClones(); });
+      // Auto-clear cloneId if the referenced voice was deleted
+      this.$watch('cloned', list => {
+        if (this.cloneId && !list.find(v => v.id === this.cloneId)) this.cloneId = '';
+      });
+    },
+
+    async loadClones() {
+      try { const r = await fetch('/api/voices'); const d = await r.json(); this.cloned = d.cloned || []; } catch {}
+    },
+
+    async submit() {
+      if (!this.text.trim()) return;
+      this.generating = true; this.progress = 0; this.audioUrl = null; this.statusTxt = 'Submitting…';
+
+      const body = {
+        text: this.text, mode: this.mode, model_variant: this.modelVariant, response_format: this.fmt,
+        language: this.language,
+        temperature: parseFloat(this.temperature),
+        top_p: parseFloat(this.topP),
+        max_tokens: parseInt(this.maxTokens),
+      };
+      if (this.mode === 'custom_voice') { body.speaker = this.speaker; body.instruct = this.instruct; body.speed = parseFloat(this.speed); }
+      else if (this.mode === 'voice_design') body.voice_description = this.voiceDesc;
+      else if (this.mode === 'voice_clone') body.cloned_voice_id = this.cloneId;
+
+      try {
+        const res = await fetch('/api/tts/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Request failed'); }
+        const job = await res.json();
+        this.queuePos = job.queue_position;
+        this.statusTxt = job.queue_position > 1 ? `Queue #${job.queue_position}` : 'Generating…';
+        await this.watchJob(job.id);
+      } catch (err) {
+        Alpine.store('app').toast(err.message, 'error');
+        this.generating = false;
+      }
+    },
+
+    async watchJob(id) {
+      await new Promise((resolve, reject) => {
+        const es = new EventSource(`/api/tts/jobs/${id}/events`);
+        es.addEventListener('progress', e => { this.progress = parseFloat(e.data); this.statusTxt = 'Generating…'; });
+        es.addEventListener('completed', e => { es.close(); resolve(e.data); });
+        es.addEventListener('error', e => { es.close(); reject(new Error(e.data || 'Failed')); });
+        es.onerror = () => { es.close(); this.pollJob(id).then(resolve).catch(reject); };
+      });
+      const r = await fetch(`/api/tts/jobs/${id}`); const job = await r.json();
+      if (job.status === 'completed' && job.output_url) {
+        this.audioUrl = job.output_url; this.audioFile = job.output_filename;
+        this.progress = 1; this.statusTxt = 'Done';
+        Alpine.store('app').toast('Audio generated successfully!', 'success');
+      } else if (job.status === 'failed') throw new Error(job.error || 'Failed');
+      this.generating = false; this.queuePos = null;
+    },
+
+    async pollJob(id) {
+      for (let i = 0; i < 300; i++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const r = await fetch(`/api/tts/jobs/${id}`); const j = await r.json();
+        this.progress = j.progress; this.queuePos = j.queue_position;
+        if (j.status === 'completed') return;
+        if (j.status === 'failed') throw new Error(j.error || 'Failed');
+      }
+      throw new Error('Timeout');
+    },
+
+    copyUrl() {
+      if (this.audioUrl) { navigator.clipboard.writeText(window.location.origin + this.audioUrl); Alpine.store('app').toast('URL copied', 'success'); }
+    },
+  };
+}
+
+// ─── VOICES PANEL ───────────────────────────────────────────
+function voicesPanel() {
+  return {
+    builtin: [], cloned: [], showModal: false, enrolling: false, dragging: false,
+    f: { name: '', desc: '', refText: '', file: null },
+
+    async load() {
+      try { const r = await fetch('/api/voices'); const d = await r.json(); this.builtin = d.builtin; this.cloned = d.cloned; } catch {}
+    },
+
+    async enroll() {
+      if (!this.f.name || !this.f.file || !this.f.refText) return;
+      this.enrolling = true;
+      const fd = new FormData();
+      fd.append('audio', this.f.file); fd.append('name', this.f.name);
+      fd.append('description', this.f.desc); fd.append('ref_text', this.f.refText);
+      try {
+        const r = await fetch('/api/voices/clone', { method: 'POST', body: fd });
+        if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Failed'); }
+        Alpine.store('app').toast(`Voice "${this.f.name}" enrolled!`, 'success');
+        this.showModal = false; this.resetF(); await this.load();
+      } catch (e) { Alpine.store('app').toast(e.message, 'error'); }
+      finally { this.enrolling = false; }
+    },
+
+    async del(id, name) {
+      if (!confirm(`Delete voice "${name}"?`)) return;
+      try { const r = await fetch(`/api/voices/cloned/${id}`, { method: 'DELETE' }); if (r.ok) { Alpine.store('app').toast('Voice deleted', 'info'); await this.load(); } } catch {}
+    },
+
+    resetF() { this.f = { name: '', desc: '', refText: '', file: null }; },
+  };
+}
+
+// ─── HISTORY PANEL ──────────────────────────────────────────
+function historyPanel() {
+  return {
+    items: [], total: 0, page: 1, limit: 20, search: '', loading: false, playId: null,
+
+    async load() {
+      this.loading = true;
+      try {
+        const p = new URLSearchParams({ page: this.page, limit: this.limit });
+        if (this.search) p.set('search', this.search);
+        const r = await fetch('/api/history?' + p); const d = await r.json();
+        this.items = d.items; this.total = d.total;
+      } catch {} finally { this.loading = false; }
+    },
+
+    togglePlay(item) { this.playId = this.playId === item.id ? null : item.id; },
+
+    async del(id) {
+      try { const r = await fetch(`/api/history/${id}`, { method: 'DELETE' }); if (r.ok) { Alpine.store('app').toast('Deleted', 'info'); await this.load(); } } catch {}
+    },
+
+    async cleanup() {
+      if (!confirm('Delete all history older than 7 days?')) return;
+      try {
+        const r = await fetch('/api/history/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ older_than_days: 7 }) });
+        const d = await r.json(); Alpine.store('app').toast(`Deleted ${d.deleted_count} items`, 'success'); await this.load();
+      } catch {}
+    },
+  };
+}
+
+// ─── MODELS PANEL ───────────────────────────────────────────
+function modelsPanel() {
+  return {
+    models: [], _poll: null,
+    get proModels() { return this.models.filter(m => m.model_size === '1.7b'); },
+    get liteModels() { return this.models.filter(m => m.model_size === '0.6b'); },
+
+    async load() {
+      try { const r = await fetch('/api/models'); const d = await r.json(); this.models = d.models; } catch {}
+    },
+
+    init() {
+      this.load();
+      this._poll = setInterval(() => { if (this.models.some(m => m.status === 'loading')) this.load(); }, 3000);
+    },
+    destroy() { clearInterval(this._poll); },
+
+    async loadM(alias) {
+      try {
+        await fetch(`/api/models/${alias}/load`, { method: 'POST' });
+        const m = this.models.find(m => m.alias === alias); if (m) m.status = 'loading';
+        Alpine.store('app').toast('Model loading — this may take a minute…', 'info');
+      } catch {}
+    },
+
+    async unloadM(alias) {
+      try { await fetch(`/api/models/${alias}/unload`, { method: 'POST' }); Alpine.store('app').toast('Model unloaded', 'info'); await this.load(); } catch {}
+    },
+  };
+}
+</script>
+</body>
+</html>
