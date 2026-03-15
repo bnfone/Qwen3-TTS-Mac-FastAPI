@@ -1,6 +1,7 @@
 """
 In-memory job manager for async TTS generation.
 Jobs hold status, progress, SSE queues, and output metadata.
+Completed jobs are persisted to SQLite via history_store and reloaded on startup.
 """
 import asyncio
 import uuid
@@ -40,6 +41,37 @@ class JobManager:
         self._jobs: Dict[str, Job] = {}
         # Serialization semaphore — only 1 generation at a time (MLX not thread-safe)
         self.generation_semaphore = asyncio.Semaphore(1)
+        self._load_persisted()
+
+    def _load_persisted(self) -> None:
+        """Load completed jobs from SQLite into memory on startup."""
+        try:
+            from app.services.history_store import init_db, load_all
+            init_db()
+            rows = load_all()
+            for row in rows:
+                job = Job(
+                    id=row["id"],
+                    status="completed",
+                    request_summary={
+                        "text_preview": row.get("text_preview", ""),
+                        "mode": row.get("mode", "custom_voice"),
+                        "speaker": row.get("speaker"),
+                        "model_variant": row.get("model_variant"),
+                        "response_format": row.get("response_format", "wav"),
+                    },
+                    progress=1.0,
+                    output_path=row.get("output_path"),
+                    output_filename=row.get("output_filename"),
+                    duration_seconds=row.get("duration_seconds"),
+                    created_at=datetime.fromisoformat(row["created_at"]),
+                    completed_at=datetime.fromisoformat(row["completed_at"]) if row.get("completed_at") else None,
+                )
+                self._jobs[job.id] = job
+            if rows:
+                logger.info(f"Loaded {len(rows)} history entries from SQLite")
+        except Exception as exc:
+            logger.warning(f"Could not load history from SQLite: {exc}")
 
     @classmethod
     def get_instance(cls) -> "JobManager":
@@ -71,9 +103,17 @@ class JobManager:
         job = self._jobs.get(job_id)
         if job:
             job.progress = min(progress, 1.0)
-            # Push SSE event (non-blocking)
             try:
                 job.sse_queue.put_nowait(("progress", str(job.progress)))
+            except asyncio.QueueFull:
+                pass
+
+    def push_status(self, job_id: str, text: str) -> None:
+        """Push a human-readable status text event to the SSE queue."""
+        job = self._jobs.get(job_id)
+        if job:
+            try:
+                job.sse_queue.put_nowait(("status", text))
             except asyncio.QueueFull:
                 pass
 
@@ -93,6 +133,12 @@ class JobManager:
             except asyncio.QueueFull:
                 pass
             logger.info(f"Job completed: {job_id} ({duration:.1f}s)")
+            # Persist to SQLite
+            try:
+                from app.services.history_store import save_completed_job
+                save_completed_job(job)
+            except Exception as exc:
+                logger.warning(f"Could not persist job {job_id}: {exc}")
 
     def fail_job(self, job_id: str, error: str) -> None:
         job = self._jobs.get(job_id)
@@ -110,6 +156,11 @@ class JobManager:
     def delete_job(self, job_id: str) -> bool:
         if job_id in self._jobs:
             del self._jobs[job_id]
+            try:
+                from app.services.history_store import delete_entry
+                delete_entry(job_id)
+            except Exception as exc:
+                logger.warning(f"Could not delete history entry {job_id}: {exc}")
             return True
         return False
 

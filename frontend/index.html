@@ -119,7 +119,7 @@
     .field:focus { border-color: var(--accentbdr); box-shadow: 0 0 0 3px rgba(94,231,223,.06); }
     .field::placeholder { color: var(--text3); }
     textarea.field { resize: none; line-height: 1.65; }
-    select.field { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7a9c' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+    select.field { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236b7a9c' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 10px 10px; padding-right: 28px; }
 
     /* ─── BUTTONS ─── */
     .btn { display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: var(--rs); font-family: var(--ff-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; padding: 8px 15px; white-space: nowrap; }
@@ -181,6 +181,29 @@
     /* ─── TOAST ─── */
     .toast { animation: toastin .2s ease-out; }
     @keyframes toastin { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+    .toast-item {
+      pointer-events: auto;
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 12px 14px;
+      background: rgba(11,14,22,.97);
+      backdrop-filter: blur(14px);
+      border-radius: var(--r);
+      border: 1px solid; border-left-width: 3px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.55), 0 0 0 0.5px rgba(255,255,255,.04);
+      font-size: 13px; line-height: 1.45;
+    }
+    .toast-icon {
+      flex-shrink: 0; width: 20px; height: 20px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 700; margin-top: 1px;
+    }
+    .toast-msg  { flex: 1; margin: 0; color: var(--text); font-size: 13px; line-height: 1.45; }
+    .toast-close {
+      flex-shrink: 0; background: none; border: none;
+      color: var(--text3); cursor: pointer; padding: 0;
+      font-size: 13px; line-height: 1; margin-top: 2px; transition: color .15s;
+    }
+    .toast-close:hover { color: var(--text); }
 
     /* ─── MODAL ─── */
     .modal-bg { position: fixed; inset: 0; background: rgba(7,9,15,.82); backdrop-filter: blur(5px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -234,6 +257,7 @@
 
     /* ─── ANIMATE IN ─── */
     .animate-in { animation: animein .2s ease-out; }
+    .rotate-180 { transform: rotate(180deg); }
     @keyframes animein { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
     /* ─── AUDIO ─── */
@@ -246,14 +270,21 @@
 <body x-data>
 
 <!-- ─── TOASTS ────────────────────────────────────────────── -->
-<div class="fixed top-4 right-4 z-50 flex flex-col gap-2 w-72" style="font-family:var(--ff-body)" x-cloak>
+<div style="position:fixed;top:16px;right:16px;z-index:9000;display:flex;flex-direction:column;gap:8px;width:300px;pointer-events:none;font-family:var(--ff-body)" x-cloak>
   <template x-for="t in $store.app.toasts" :key="t.id">
-    <div x-show="t.v" x-transition:enter="transition duration-200" x-transition:enter-start="opacity-0 translate-x-2" x-transition:enter-end="opacity-100 translate-x-0" x-transition:leave="transition duration-150" x-transition:leave-end="opacity-0"
-      class="toast flex items-start gap-3 p-3.5 rounded-xl shadow-2xl border text-sm"
-      :style="t.type==='success' ? 'background:rgba(7,9,15,.95);border-color:rgba(74,222,128,.25);color:var(--green)' : t.type==='error' ? 'background:rgba(7,9,15,.95);border-color:rgba(248,113,113,.25);color:var(--red)' : 'background:rgba(7,9,15,.95);border-color:var(--borderhi);color:var(--text)'">
-      <span style="font-size:15px;line-height:1;flex-shrink:0" x-text="t.type==='success'?'✓':t.type==='error'?'✕':'ℹ'"></span>
-      <p class="flex-1 text-sm leading-snug" x-text="t.msg"></p>
-      <button @click="$store.app.dismiss(t.id)" style="opacity:.5;line-height:1;background:none;border:none;color:inherit;cursor:pointer">✕</button>
+    <div x-show="t.v" x-transition class="toast toast-item"
+      :style="{
+        'border-color':      t.type==='success' ? 'rgba(74,222,128,.2)'  : t.type==='error' ? 'rgba(248,113,113,.2)' : 'rgba(255,255,255,0.11)',
+        'border-left-color': t.type==='success' ? 'var(--green)'         : t.type==='error' ? 'var(--red)'           : 'var(--blue)'
+      }">
+      <span class="toast-icon"
+        :style="{
+          background: t.type==='success' ? 'rgba(74,222,128,.12)'  : t.type==='error' ? 'rgba(248,113,113,.12)' : 'rgba(110,168,247,.12)',
+          color:      t.type==='success' ? 'var(--green)'           : t.type==='error' ? 'var(--red)'           : 'var(--blue)'
+        }"
+        x-text="t.type==='success' ? '✓' : t.type==='error' ? '✕' : 'i'"></span>
+      <p class="toast-msg" x-text="t.msg"></p>
+      <button class="toast-close" @click="$store.app.dismiss(t.id)">✕</button>
     </div>
   </template>
 </div>
@@ -265,31 +296,50 @@
   <aside class="sidebar">
     <div class="sb-logo">Q</div>
 
-    <button class="sb-btn" :class="{on:$store.app.tab==='generate'}" @click="$store.app.tab='generate'">
+    <button class="sb-btn" :class="{on:$store.app.tab==='generate'}" @click="$store.app.setTab('generate')">
       <div class="sb-tip">Generate</div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
     </button>
-    <button class="sb-btn" :class="{on:$store.app.tab==='voices'}" @click="$store.app.tab='voices'">
+    <button class="sb-btn" :class="{on:$store.app.tab==='voices'}" @click="$store.app.setTab('voices')">
       <div class="sb-tip">Voices</div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
     </button>
-    <button class="sb-btn" :class="{on:$store.app.tab==='history'}" @click="$store.app.tab='history'">
+    <button class="sb-btn" :class="{on:$store.app.tab==='history'}" @click="$store.app.setTab('history')">
       <div class="sb-tip">History</div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
     </button>
-    <button class="sb-btn" :class="{on:$store.app.tab==='models'}" @click="$store.app.tab='models'">
+    <button class="sb-btn" :class="{on:$store.app.tab==='models'}" @click="$store.app.setTab('models')">
       <div class="sb-tip">Models</div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
     </button>
 
     <div class="sb-divider"></div>
 
-    <button class="sb-btn" :class="{on:$store.app.tab==='api'}" @click="$store.app.tab='api'">
+    <button class="sb-btn" :class="{on:$store.app.tab==='api'}" @click="$store.app.setTab('api')">
       <div class="sb-tip">API Docs</div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
     </button>
 
     <div class="sb-spacer"></div>
+    <div class="sb-divider"></div>
+
+    <!-- GitHub links -->
+    <a href="https://github.com/bnfone/Qwen3-TTS-Mac-FastAPI" target="_blank" class="sb-btn" title="This Project">
+      <div class="sb-tip">This Project</div>
+      <!-- GitHub icon -->
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.021c0 4.428 2.865 8.184 6.839 9.504.5.092.682-.217.682-.482 0-.237-.009-.868-.013-1.703-2.782.605-3.369-1.342-3.369-1.342-.454-1.154-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844a9.59 9.59 0 012.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482C19.138 20.2 22 16.447 22 12.021 22 6.484 17.523 2 12 2z"/></svg>
+    </a>
+    <a href="https://github.com/QwenLM/Qwen3-TTS" target="_blank" class="sb-btn" title="Qwen3-TTS Model">
+      <div class="sb-tip">Qwen3-TTS Model</div>
+      <!-- Model/brain icon -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714a2.25 2.25 0 001.357 2.059l1.893.946M14.25 3.104c.251.023.501.05.75.082M19.5 14.5l-4.107-3.647M5 14.5l4.107-3.647m0 0l2.893 2.893 2.893-2.893"/></svg>
+    </a>
+    <a href="https://github.com/kapi2800/qwen3-tts-apple-silicon" target="_blank" class="sb-btn" title="MLX Library">
+      <div class="sb-tip">MLX Library</div>
+      <!-- Chip icon -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="7" width="10" height="10" rx="1"/><path stroke-linecap="round" d="M7 10H4M7 14H4M17 10h3M17 14h3M10 7V4M14 7V4M10 17v3M14 17v3"/></svg>
+    </a>
+    <div style="height:8px"></div>
   </aside>
 
   <!-- MAIN -->
@@ -389,7 +439,7 @@
               <template x-if="cloned.length===0">
                 <div style="color:var(--text2);font-size:12px;padding:8px 0">
                   No voices enrolled yet.
-                  <button @click="$store.app.tab='voices'" style="color:var(--accent);background:none;border:none;cursor:pointer;font-size:12px;text-decoration:underline;font-family:var(--ff-body)">Go to Voices →</button>
+                  <button @click="$store.app.setTab('voices')" style="color:var(--accent);background:none;border:none;cursor:pointer;font-size:12px;text-decoration:underline;font-family:var(--ff-body)">Go to Voices →</button>
                 </div>
               </template>
               <template x-if="cloned.length>0">
@@ -450,7 +500,7 @@
             <div class="card card-p" x-data="{open:false}">
               <button @click="open=!open" style="width:100%;background:none;border:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0;color:inherit">
                 <p class="stitle" style="margin:0">Advanced</p>
-                <svg :style="open?'transform:rotate(180deg)':''" style="width:12px;height:12px;color:var(--text2);transition:transform .2s;flex-shrink:0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                <svg style="width:12px;height:12px;color:var(--text2);transition:transform .2s;flex-shrink:0;display:block" :class="open ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
               </button>
               <div x-show="open" x-transition style="display:flex;flex-direction:column;gap:14px;margin-top:14px">
                 <div>
@@ -626,7 +676,7 @@
       </div>
 
       <!-- ══════════════════════ HISTORY ══════════════════════ -->
-      <div x-show="$store.app.tab==='history'" x-data="historyPanel()" x-init="load()" class="pad animate-in" x-cloak>
+      <div x-show="$store.app.tab==='history'" x-data="historyPanel()" x-init="init()" class="pad animate-in" x-cloak>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
           <div>
             <h1 style="font-family:var(--ff-display);font-size:17px;font-weight:700;margin-bottom:3px">History</h1>
@@ -668,9 +718,11 @@
                   <span style="font-family:var(--ff-mono);font-size:10px;color:var(--text3)" x-text="new Date(item.created_at).toLocaleString()"></span>
                 </div>
                 <!-- Inline player -->
-                <div x-show="playId===item.id" style="margin-top:8px">
-                  <audio :src="item.audio_url" controls autoplay style="width:100%;height:32px"></audio>
-                </div>
+                <template x-if="playId===item.id">
+                  <div style="margin-top:8px">
+                    <audio :src="item.audio_url" controls autoplay style="width:100%;height:32px"></audio>
+                  </div>
+                </template>
               </div>
 
               <div style="display:flex;gap:4px;flex-shrink:0">
@@ -859,8 +911,16 @@ response.<span class="cm">stream_to_file</span>(<span class="cs">"speech.mp3"</s
 <script>
 document.addEventListener('alpine:init', () => {
   Alpine.store('app', {
-    tab: 'generate',
+    tab: (() => {
+      const valid = ['generate','voices','history','models','api'];
+      const h = window.location.hash.slice(1);
+      return valid.includes(h) ? h : 'generate';
+    })(),
     toasts: [], _tid: 0,
+    setTab(tab) {
+      this.tab = tab;
+      history.replaceState(null, '', '#' + tab);
+    },
     toast(msg, type='info', dur=4000) {
       const id = ++this._tid;
       this.toasts.push({ id, msg, type, v: true });
@@ -871,7 +931,15 @@ document.addEventListener('alpine:init', () => {
       if (t) t.v = false;
       setTimeout(() => { this.toasts = this.toasts.filter(x => x.id !== id); }, 300);
     },
+    _initRouting() {
+      window.addEventListener('hashchange', () => {
+        const valid = ['generate','voices','history','models','api'];
+        const h = window.location.hash.slice(1);
+        if (valid.includes(h)) this.tab = h;
+      });
+    },
   });
+  Alpine.store('app')._initRouting();
 });
 
 // ─── GENERATE FORM ──────────────────────────────────────────
@@ -906,7 +974,11 @@ function genForm() {
     async init() {
       await this.loadClones();
       // Re-fetch whenever user navigates back to the Generate tab
-      this.$watch('$store.app.tab', val => { if (val === 'generate') this.loadClones(); });
+      this.$watch('$store.app.tab', val => {
+        if (val === 'generate') this.loadClones();
+        // Stop playing audio when leaving the Generate tab
+        else { const a = this.$el.querySelector('audio'); if (a) { a.pause(); a.currentTime = 0; } }
+      });
       // Auto-clear cloneId if the referenced voice was deleted
       this.$watch('cloned', list => {
         if (this.cloneId && !list.find(v => v.id === this.cloneId)) this.cloneId = '';
@@ -919,7 +991,7 @@ function genForm() {
 
     async submit() {
       if (!this.text.trim()) return;
-      this.generating = true; this.progress = 0; this.audioUrl = null; this.statusTxt = 'Submitting…';
+      this.generating = true; this.progress = 0; this.audioUrl = null; this.statusTxt = 'Queuing…';
 
       const body = {
         text: this.text, mode: this.mode, model_variant: this.modelVariant, response_format: this.fmt,
@@ -948,10 +1020,13 @@ function genForm() {
     async watchJob(id) {
       await new Promise((resolve, reject) => {
         const es = new EventSource(`/api/tts/jobs/${id}/events`);
-        es.addEventListener('progress', e => { this.progress = parseFloat(e.data); this.statusTxt = 'Generating…'; });
-        es.addEventListener('completed', e => { es.close(); resolve(e.data); });
-        es.addEventListener('error', e => { es.close(); reject(new Error(e.data || 'Failed')); });
-        es.onerror = () => { es.close(); this.pollJob(id).then(resolve).catch(reject); };
+        let handled = false;
+        const once = fn => (...args) => { if (handled) return; handled = true; es.close(); fn(...args); };
+        es.addEventListener('status',    e => { this.statusTxt = e.data; });
+        es.addEventListener('progress',  e => { this.progress = parseFloat(e.data); });
+        es.addEventListener('completed', once(() => resolve()));
+        es.addEventListener('error',     once(e => reject(new Error(e.data || 'Failed'))));
+        es.onerror =                     once(() => this.pollJob(id).then(resolve).catch(reject));
       });
       const r = await fetch(`/api/tts/jobs/${id}`); const job = await r.json();
       if (job.status === 'completed' && job.output_url) {
@@ -1017,6 +1092,11 @@ function voicesPanel() {
 function historyPanel() {
   return {
     items: [], total: 0, page: 1, limit: 20, search: '', loading: false, playId: null,
+
+    init() {
+      this.load();
+      this.$watch('$store.app.tab', val => { if (val === 'history') this.load(); });
+    },
 
     async load() {
       this.loading = true;

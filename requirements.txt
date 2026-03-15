@@ -22,6 +22,11 @@ scipy>=1.13.0
 loguru>=0.7.2
 python-dotenv>=1.0.1
 
+# Testing (install with: pip install -r requirements.txt)
+pytest>=8.0
+pytest-asyncio>=0.24
+pytest-cov>=5.0
+
 # Original qwen3-tts-apple-silicon dependencies
 anyio>=4.12.1
 audioread>=3.1.0

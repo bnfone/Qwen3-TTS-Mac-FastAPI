@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     outputs_dir: str = "data/outputs"
     voices_dir: str = "data/voices"
     uploads_dir: str = "data/uploads"
+    history_db_path: str = "data/history.db"
     max_output_dir_mb: int = 2000
     output_ttl_hours: int = 72
 

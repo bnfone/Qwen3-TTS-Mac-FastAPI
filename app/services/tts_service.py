@@ -26,8 +26,19 @@ SAMPLE_RATE = 24000
 
 
 def _safe_filename(text: str, max_len: int = 25) -> str:
-    cleaned = re.sub(r"[^\w\s-]", "", text)[:max_len].strip().replace(" ", "_")
+    cleaned = re.sub(r"[^\w\s-]", "", text)[:max_len].strip()
+    cleaned = re.sub(r"\s+", "_", cleaned)  # collapse all whitespace incl. newlines
     return cleaned or "audio"
+
+
+def _apply_speed(audio: np.ndarray, speed: float) -> np.ndarray:
+    """Time-stretch audio by linear resampling. speed>1 = faster, speed<1 = slower."""
+    new_length = max(1, int(len(audio) / speed))
+    return np.interp(
+        np.linspace(0, len(audio) - 1, new_length),
+        np.arange(len(audio)),
+        audio,
+    ).astype(audio.dtype)
 
 
 def _generate_sync(model, params: dict, progress_queue: queue.Queue) -> np.ndarray:
@@ -47,8 +58,8 @@ def _generate_sync(model, params: dict, progress_queue: queue.Queue) -> np.ndarr
                 audio_chunk = audio_chunk.flatten()
             all_chunks.append(audio_chunk)
             chunks_seen += 1
-            # Estimate progress (we don't know total chunks upfront)
-            estimated_progress = min(0.95, chunks_seen * 0.1)
+            # Estimate progress: 0.15 → 0.95 range (model loading takes 0–0.12)
+            estimated_progress = min(0.95, 0.15 + chunks_seen * 0.08)
             try:
                 progress_queue.put_nowait(("progress", estimated_progress))
             except queue.Full:
@@ -105,8 +116,14 @@ class TTSService:
             variant = self._model_manager.resolve_variant(request.mode, request.model_variant)
             logger.info(f"[{job_id}] Generating with variant={variant}, mode={request.mode}")
 
-            # Load (or retrieve cached) model
+            # Phase 1: Model loading
+            job_manager.push_status(job_id, "Loading model…")
+            job_manager.update_progress(job_id, 0.05)
             model = await self._model_manager.get_model(variant)
+
+            # Phase 2: Generation
+            job_manager.push_status(job_id, "Generating audio…")
+            job_manager.update_progress(job_id, 0.12)
 
             # Build generation params
             params = self._build_params(request)
@@ -137,6 +154,12 @@ class TTSService:
                 except queue.Full:
                     pass
                 await fwd_task
+
+            # Apply speed (mlx-audio ignores speed natively; we resample post-generation)
+            speed = float(getattr(request, "speed", 1.0) or 1.0)
+            if speed != 1.0:
+                audio_array = _apply_speed(audio_array, speed)
+                logger.info(f"[{job_id}] Speed {speed}x applied → {len(audio_array)} samples")
 
             # Write audio to disk
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -183,7 +206,6 @@ class TTSService:
             params["voice"] = request.speaker or "Ryan"
             if request.instruct:
                 params["instruct"] = request.instruct
-            params["speed"] = request.speed or 1.0
 
         elif request.mode == "voice_design":
             # voice_design models ignore the speaker; instruct carries the description
